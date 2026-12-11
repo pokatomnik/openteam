@@ -13,7 +13,8 @@
 - `install.sh` and `update.sh` are the public entry points for every user project, and they are piped directly into `bash` from GitHub. Their behavior is a contract, not an implementation detail.
 - Backward compatibility is mandatory. Never break: the `.openteam` manifest format (one file path per line, `#` comments and blank lines ignored, files only), the `.openteam.lock` format (first line is the full commit hash, then the installed file paths), the CLI flags (`--install`, `--update`, `--help`), and the environment variables (`OPENTEAM_REPO`, `OPENTEAM_REF`, `OPENTEAM_TARGET`, `OPENTEAM_FORCE`, `OPENTEAM_INSTALLER`, `OPENTEAM_INSTALLER_URL`).
 - Lock files and manifests written by older versions must keep working with newer scripts. If a format or behavior has to change, keep reading the old form and migrate it automatically; never require users to hand-edit files or reinstall from scratch.
-- Safety rules are part of the contract: the scripts only touch files listed in the manifest and lock, never wipe or replace directories, never overwrite existing files during a plain `install`, and never delete locally modified files.
+- Safety rules are part of the contract: the scripts only touch files listed in the manifest and lock, never wipe or replace whole directories, and never delete locally modified files.
+- A first install without `.openteam.lock` overwrites existing files whose paths match the manifest, after warning. With a valid `.openteam.lock`, a plain reinstall uses the pinned commit, preserves existing files, and restores missing ones. Explicit update and `OPENTEAM_FORCE=1` retain their documented overwrite behavior.
 - Keep this file and `README.md` current. Any change to the manifest, lock, flags, environment variables, or install/update semantics updates the documentation in the same commit.
 
 ## Verify prompt discovery
