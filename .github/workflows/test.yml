@@ -1,0 +1,47 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu (bash 5)
+            os: ubuntu-latest
+            bash: bash
+          # Системный bash 3.2 из macOS: скрипты запускаются именно им у пользователей.
+          - name: macos (bash 3.2)
+            os: macos-latest
+            bash: /bin/bash
+          - name: macos (bash из PATH)
+            os: macos-latest
+            bash: bash
+    env:
+      OPENTEAM_TEST_BASH: ${{ matrix.bash }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Версии
+        run: |
+          "$OPENTEAM_TEST_BASH" --version | head -1
+          git --version
+          python3 --version
+
+      - name: Синтаксис скриптов
+        run: |
+          "$OPENTEAM_TEST_BASH" -n install.sh
+          "$OPENTEAM_TEST_BASH" -n update.sh
+
+      - name: Тесты
+        run: python3 -m unittest discover -s tests -v
