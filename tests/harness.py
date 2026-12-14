@@ -26,7 +26,7 @@ UPDATE = REPO_ROOT / "update.sh"
 # из macOS: OPENTEAM_TEST_BASH=/bin/bash.
 BASH = os.environ.get("OPENTEAM_TEST_BASH", "bash")
 
-PROMPT = "Ваш выбор [0-2]: "
+PROMPT = "Ваш выбор [0-3]: "
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 # Файлы «апстрима» по умолчанию повторяют раскладку настоящего репозитория.
@@ -84,8 +84,12 @@ class Upstream:
     def git(self, *args):
         env = {**os.environ, **self.GIT_ENV}
         out = subprocess.run(
-            ["git", *args], cwd=self.path, env=env, check=True,
-            capture_output=True, text=True,
+            ["git", *args],
+            cwd=self.path,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
         )
         return out.stdout.strip()
 
@@ -107,10 +111,14 @@ class Upstream:
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
-        if manifest == "auto" or (manifest is None and not (self.path / ".openteam").exists()):
+        if manifest == "auto" or (
+            manifest is None and not (self.path / ".openteam").exists()
+        ):
             manifest = self._auto_manifest()
         if isinstance(manifest, list):
-            (self.path / ".openteam").write_text("\n".join(manifest) + "\n", encoding="utf-8")
+            (self.path / ".openteam").write_text(
+                "\n".join(manifest) + "\n", encoding="utf-8"
+            )
         elif isinstance(manifest, str) and manifest != "auto":
             (self.path / ".openteam").write_text(manifest, encoding="utf-8")
         self.git("add", "-A")
@@ -151,12 +159,14 @@ class ScriptTestCase(unittest.TestCase):
     def env(self, **extra):
         env = {k: v for k, v in os.environ.items() if not k.startswith("OPENTEAM_")}
         env.update(Upstream.GIT_ENV)
-        env.update({
-            "HOME": str(self.tmp / "home"),
-            "OPENTEAM_REPO": str(self.src.path),
-            "OPENTEAM_TARGET": str(self.project),
-            "NO_COLOR": "1",
-        })
+        env.update(
+            {
+                "HOME": str(self.tmp / "home"),
+                "OPENTEAM_REPO": str(self.src.path),
+                "OPENTEAM_TARGET": str(self.project),
+                "NO_COLOR": "1",
+            }
+        )
         for key, value in extra.items():
             if value is None:
                 env.pop(key, None)
@@ -167,9 +177,14 @@ class ScriptTestCase(unittest.TestCase):
     def run_script(self, script, args=(), **env):
         """Без терминала: новая сессия лишает процесс управляющего tty."""
         proc = subprocess.run(
-            [BASH, str(script), *args], cwd=self.tmp, env=self.env(**env),
-            stdin=subprocess.DEVNULL, capture_output=True, text=True,
-            start_new_session=True, timeout=120,
+            [BASH, str(script), *args],
+            cwd=self.tmp,
+            env=self.env(**env),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            start_new_session=True,
+            timeout=120,
         )
         return Result(proc.returncode, proc.stdout, proc.stderr)
 
@@ -220,7 +235,10 @@ class ScriptTestCase(unittest.TestCase):
                     seen = out.decode(errors="replace").count(PROMPT)
                     while prompts_answered < seen and answers:
                         answer = answers.pop(0)
-                        os.write(fd, b"\x04" if answer == "\x04" else (answer + "\n").encode())
+                        os.write(
+                            fd,
+                            b"\x04" if answer == "\x04" else (answer + "\n").encode(),
+                        )
                         prompts_answered += 1
                     continue
             done, st = os.waitpid(pid, os.WNOHANG)
@@ -230,7 +248,10 @@ class ScriptTestCase(unittest.TestCase):
         if status is None:
             os.kill(pid, 9)
             _, status = os.waitpid(pid, 0)
-            self.fail("процесс не завершился за 60 с:\n" + strip_ansi(out.decode(errors="replace")))
+            self.fail(
+                "процесс не завершился за 60 с:\n"
+                + strip_ansi(out.decode(errors="replace"))
+            )
         os.close(fd)
         result = Result(os.waitstatus_to_exitcode(status), out.decode(errors="replace"))
         result.unanswered = answers
@@ -260,7 +281,9 @@ class ScriptTestCase(unittest.TestCase):
         target.write_text(content, encoding="utf-8")
 
     def lock(self):
-        lines = (self.project / ".openteam.lock").read_text(encoding="utf-8").split("\n")
+        lines = (
+            (self.project / ".openteam.lock").read_text(encoding="utf-8").split("\n")
+        )
         self.assertEqual(lines[-1], "", "lock должен заканчиваться переводом строки")
         return lines[0], lines[1:-1]
 

@@ -5,7 +5,12 @@ import subprocess
 import unittest
 
 from harness import (
-    BASH, CLAUDE_FILES, DEFAULT_FILES, INSTALL, OPENCODE_FILES, ScriptTestCase,
+    BASH,
+    CLAUDE_FILES,
+    DEFAULT_FILES,
+    INSTALL,
+    OPENCODE_FILES,
+    ScriptTestCase,
 )
 
 TOOLS = {"opencode": OPENCODE_FILES, "claude": CLAUDE_FILES}
@@ -57,7 +62,9 @@ class FreshInstallTests(ScriptTestCase):
                 self.setUp()
                 self.src.commit({"docs/common.md": "shared\n"})
                 self.assertOk(self.install(tool=tool))
-                self.assertSameFiles(self.installed_files(), expected + ["docs/common.md"])
+                self.assertSameFiles(
+                    self.installed_files(), expected + ["docs/common.md"]
+                )
                 self.assertIn("docs/common.md", self.lock_files())
 
     def test_set_missing_from_manifest_is_an_error(self):
@@ -80,8 +87,13 @@ class FreshInstallTests(ScriptTestCase):
         self.write(".opencode/agents/alpha.md", "MINE\n")
         res = self.install(tool="opencode")
         self.assertOk(res)
-        self.assertIn("перезаписываю существующий файл: .opencode/agents/alpha.md", res.text)
-        self.assertEqual(self.read(".opencode/agents/alpha.md"), DEFAULT_FILES[".opencode/agents/alpha.md"])
+        self.assertIn(
+            "перезаписываю существующий файл: .opencode/agents/alpha.md", res.text
+        )
+        self.assertEqual(
+            self.read(".opencode/agents/alpha.md"),
+            DEFAULT_FILES[".opencode/agents/alpha.md"],
+        )
 
     def test_directory_in_place_of_a_file_is_an_error(self):
         (self.project / ".opencode/agents/alpha.md").mkdir(parents=True)
@@ -117,7 +129,9 @@ class FreshInstallTests(ScriptTestCase):
         self.assertProjectEmpty()
 
     def test_unreachable_repository_is_an_error(self):
-        res = self.install(tool="opencode", OPENTEAM_REPO=str(self.tmp / "missing-repo"))
+        res = self.install(
+            tool="opencode", OPENTEAM_REPO=str(self.tmp / "missing-repo")
+        )
         self.assertFails(res, "не удалось склонировать")
 
     def test_missing_git_is_an_error(self):
@@ -128,7 +142,10 @@ class FreshInstallTests(ScriptTestCase):
         proc = subprocess.run(
             [bash, str(INSTALL)],
             env={**self.env(OPENTEAM_TOOL="opencode"), "PATH": str(empty_path)},
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=self.tmp,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            cwd=self.tmp,
         )
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("git не найден", proc.stderr)
@@ -137,8 +154,12 @@ class FreshInstallTests(ScriptTestCase):
         env = self.env(OPENTEAM_TOOL="opencode", OPENTEAM_TARGET=None)
         proc = subprocess.run(
             [BASH, str(INSTALL)],
-            env=env, cwd=self.project, stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, start_new_session=True,
+            env=env,
+            cwd=self.project,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            start_new_session=True,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertSameFiles(self.installed_files(), OPENCODE_FILES)
@@ -180,6 +201,7 @@ class MenuTests(ScriptTestCase):
         text = res.text
         self.assertLess(text.index("0) Выход"), text.index("1) OpenCode"))
         self.assertLess(text.index("1) OpenCode"), text.index("2) Claude Code"))
+        self.assertLess(text.index("2) Claude Code"), text.index("3) Agent Skill"))
         self.assertNotIn("(установлен)", text)
 
     def test_zero_exits_without_changes(self):
@@ -190,7 +212,7 @@ class MenuTests(ScriptTestCase):
     def test_invalid_input_is_asked_again(self):
         res = self.install_pty(["x", "9", "", "00", "2"])
         self.assertOk(res)
-        self.assertEqual(res.text.count("Введите 1, 2 или 0."), 4)
+        self.assertEqual(res.text.count("Введите 1, 2, 3 или 0."), 4)
         self.assertSameFiles(self.installed_files(), CLAUDE_FILES)
 
     def test_surrounding_spaces_are_ignored(self):
@@ -228,17 +250,31 @@ class ReinstallTests(ScriptTestCase):
         res = self.install()
         self.assertOk(res)
         self.assertEqual(self.read(".opencode/agents/beta.md"), "LOCAL\n")
-        self.assertEqual(self.read(".opencode/commands/team-work.md"), DEFAULT_FILES[".opencode/commands/team-work.md"])
+        self.assertEqual(
+            self.read(".opencode/commands/team-work.md"),
+            DEFAULT_FILES[".opencode/commands/team-work.md"],
+        )
         self.assertIn("уже установлена", res.text)
 
     def test_reinstall_uses_the_pinned_commit(self):
-        self.src.commit({".opencode/agents/alpha.md": "v2\n", ".opencode/commands/team-work.md": "v2\n"})
+        self.src.commit(
+            {
+                ".opencode/agents/alpha.md": "v2\n",
+                ".opencode/commands/team-work.md": "v2\n",
+            }
+        )
         (self.project / ".opencode/commands/team-work.md").unlink()
         (self.project / ".opencode/agents/alpha.md").unlink()
         self.assertOk(self.install())
         self.assertEqual(self.lock_hash(), self.pinned)
-        self.assertEqual(self.read(".opencode/agents/alpha.md"), DEFAULT_FILES[".opencode/agents/alpha.md"])
-        self.assertEqual(self.read(".opencode/commands/team-work.md"), DEFAULT_FILES[".opencode/commands/team-work.md"])
+        self.assertEqual(
+            self.read(".opencode/agents/alpha.md"),
+            DEFAULT_FILES[".opencode/agents/alpha.md"],
+        )
+        self.assertEqual(
+            self.read(".opencode/commands/team-work.md"),
+            DEFAULT_FILES[".opencode/commands/team-work.md"],
+        )
 
     def test_reinstall_never_prompts_without_a_terminal(self):
         res = self.install()
@@ -252,8 +288,13 @@ class ReinstallTests(ScriptTestCase):
         self.assertOk(res)
         self.assertEqual(self.lock_hash(), self.src.head())
         self.assertEqual(self.read(".opencode/agents/alpha.md"), "v2\n")
-        self.assertEqual(self.read(".opencode/agents/beta.md"), DEFAULT_FILES[".opencode/agents/beta.md"])
-        self.assertIn("перезаписываю локальные изменения: .opencode/agents/beta.md", res.text)
+        self.assertEqual(
+            self.read(".opencode/agents/beta.md"),
+            DEFAULT_FILES[".opencode/agents/beta.md"],
+        )
+        self.assertIn(
+            "перезаписываю локальные изменения: .opencode/agents/beta.md", res.text
+        )
 
     def test_reinstall_with_the_same_tool_in_env_changes_nothing_else(self):
         before = (self.project / ".openteam.lock").read_text()
@@ -286,7 +327,10 @@ class ReinstallTests(ScriptTestCase):
         self.assertSameFiles(self.installed_files(), OPENCODE_FILES + CLAUDE_FILES)
         self.assertEqual(self.lock_files(), OPENCODE_FILES + CLAUDE_FILES)
         # Второй набор ставится с закреплённого коммита, а не с последнего.
-        self.assertEqual(self.read(".claude/agents/alpha.md"), DEFAULT_FILES[".claude/agents/alpha.md"])
+        self.assertEqual(
+            self.read(".claude/agents/alpha.md"),
+            DEFAULT_FILES[".claude/agents/alpha.md"],
+        )
 
     def test_env_adds_the_other_set(self):
         self.write(".opencode/agents/beta.md", "LOCAL\n")
@@ -301,8 +345,13 @@ class ReinstallTests(ScriptTestCase):
         self.write(".claude/settings.json", "{}\n")
         res = self.install(tool="claude")
         self.assertOk(res)
-        self.assertIn("перезаписываю существующий файл: .claude/agents/alpha.md", res.text)
-        self.assertEqual(self.read(".claude/agents/alpha.md"), DEFAULT_FILES[".claude/agents/alpha.md"])
+        self.assertIn(
+            "перезаписываю существующий файл: .claude/agents/alpha.md", res.text
+        )
+        self.assertEqual(
+            self.read(".claude/agents/alpha.md"),
+            DEFAULT_FILES[".claude/agents/alpha.md"],
+        )
         self.assertEqual(self.read(".claude/settings.json"), "{}\n")
 
     def test_second_set_survives_further_reinstalls(self):
@@ -379,10 +428,17 @@ class OldFormatCompatibilityTests(ScriptTestCase):
         self.assertSameFiles(self.installed_files(), OPENCODE_FILES)
 
     def test_manifest_with_comments_blank_lines_and_padding(self):
-        self.src.set_manifest([
-            "# заголовок", "", "   # с отступом", "",
-            "  .opencode/agents/alpha.md  ", ".opencode/agents/beta.md\t", ".opencode/commands/team-work.md",
-        ])
+        self.src.set_manifest(
+            [
+                "# заголовок",
+                "",
+                "   # с отступом",
+                "",
+                "  .opencode/agents/alpha.md  ",
+                ".opencode/agents/beta.md\t",
+                ".opencode/commands/team-work.md",
+            ]
+        )
         self.assertOk(self.install(tool="opencode"))
         self.assertEqual(self.lock_files(), OPENCODE_FILES)
 
@@ -427,8 +483,10 @@ class BrokenLockTests(ScriptTestCase):
         self.check(self.src.head() + "\n/etc/passwd\n", "абсолютный путь")
 
     def test_unknown_commit(self):
-        self.check("0123456789abcdef0123456789abcdef01234567\n.opencode/agents/alpha.md\n",
-                   "не удалось получить коммит")
+        self.check(
+            "0123456789abcdef0123456789abcdef01234567\n.opencode/agents/alpha.md\n",
+            "не удалось получить коммит",
+        )
 
 
 class BrokenManifestTests(ScriptTestCase):

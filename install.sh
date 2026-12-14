@@ -21,15 +21,11 @@
 #   * --update — перейти на последнюю версию, перезаписать файлы и удалить
 #     те, которых больше нет в манифесте новой версии.
 #
-# Набор файлов выбирается под инструмент: OpenCode (.opencode/) или Claude Code
-# (.claude/). За один запуск выбирается один инструмент. Без .openteam.lock
-# установщик спрашивает его в меню. Если lock есть, уже установленные наборы
-# определяются по его файлам; повторный запуск в терминале предлагает меню, и
-# выбор другого инструмента добавляет его набор с той же версией (хеш в lock
-# не меняется), а lock перечисляет файлы всех установленных наборов. Без lock
-# при обновлении набор определяется по каталогу .opencode или .claude. Файлы
-# манифеста вне этих каталогов общие и ставятся всегда. Обновление
-# затрагивает только установленные наборы.
+# В меню выбирается один набор: OpenCode (.opencode/), Claude Code (.claude/)
+# или Agent Skill (.agents/skills/team-work/). Уже установленные наборы
+# определяются по lock; при повторном запуске можно добавить набор из версии,
+# закреплённой в lock. При обновлении без lock набор определяется по наличию
+# ровно одного из этих каталогов. Файлы манифеста вне наборов ставятся всегда.
 #
 # Каталоги целиком не удаляются и не перезаписываются: скрипт работает
 # только с файлами из манифеста и lock.
@@ -39,7 +35,7 @@
 #   OPENTEAM_REF     ветка или тег (по умолчанию ветка по умолчанию)
 #   OPENTEAM_TARGET  каталог установки (по умолчанию текущий каталог)
 #   OPENTEAM_FORCE   =1 — перезаписать файлы даже без смены версии
-#   OPENTEAM_TOOL    opencode или claude — выбрать набор без вопроса
+#   OPENTEAM_TOOL    opencode, claude или skill — выбрать набор без вопроса
 
 set -euo pipefail
 
@@ -61,8 +57,8 @@ usage() {
   install.sh --update   обновить до последней версии
   install.sh --help     показать эту справку
 
-Без .openteam.lock установщик предлагает выбрать инструмент: OpenCode или
-Claude Code. Повторный запуск в терминале позволяет добавить второй инструмент;
+Без .openteam.lock установщик предлагает выбрать набор: OpenCode, Claude Code
+или Agent Skill. Повторный запуск в терминале позволяет добавить другой набор;
 без терминала восстанавливаются уже установленные наборы.
 
 Переменные окружения:
@@ -70,7 +66,7 @@ Claude Code. Повторный запуск в терминале позвол�
   OPENTEAM_REF     ветка или тег (по умолчанию ветка по умолчанию)
   OPENTEAM_TARGET  каталог установки (по умолчанию текущий каталог)
   OPENTEAM_FORCE   =1 — перезаписать файлы даже без смены версии
-  OPENTEAM_TOOL    opencode или claude — выбрать набор без вопроса
+  OPENTEAM_TOOL    opencode, claude или skill — выбрать набор без вопроса
 EOF
 }
 
@@ -160,13 +156,12 @@ prune_empty_dirs() {
   done
 }
 
-# Наборы файлов по инструментам. Файл манифеста относится к набору по
-# верхнему каталогу пути; файлы вне известных каталогов общие и ставятся всегда.
-# Чтобы поддержать новый инструмент, добавьте его сюда и в манифест.
+# Файл манифеста относится к набору по префиксу пути. Файлы вне наборов общие.
 path_profile() {
   case "$1" in
     .opencode/*) printf 'opencode' ;;
     .claude/*) printf 'claude' ;;
+    .agents/skills/team-work/*) printf 'skill' ;;
   esac
 }
 
@@ -174,6 +169,7 @@ profile_title() {
   case "$1" in
     opencode) printf 'OpenCode' ;;
     claude) printf 'Claude Code' ;;
+    skill) printf 'Agent Skill' ;;
   esac
 }
 
@@ -181,6 +177,7 @@ profile_dir() {
   case "$1" in
     opencode) printf '.opencode' ;;
     claude) printf '.claude' ;;
+    skill) printf '.agents/skills/team-work' ;;
   esac
 }
 
@@ -203,13 +200,14 @@ have_tty() { { : </dev/tty; } 2>/dev/null; }
 # install.sh с закрытым stdin. Аргумент 1 — выбор обязателен: без терминала
 # ошибка; 0 — без терминала меню молча пропускается.
 prompt_profile() {
-  local required="$1" answer mark_opencode="" mark_claude=""
+  local required="$1" answer mark_opencode="" mark_claude="" mark_skill=""
   if ! have_tty; then
     [ "$required" = "1" ] || return 0
-    die "нужно выбрать инструмент, но терминал недоступен: задайте OPENTEAM_TOOL=opencode или OPENTEAM_TOOL=claude"
+    die "нужно выбрать инструмент, но терминал недоступен: задайте OPENTEAM_TOOL=opencode, OPENTEAM_TOOL=claude или OPENTEAM_TOOL=skill"
   fi
   if profile_in opencode "$LOCKED"; then mark_opencode=" (установлен)"; fi
   if profile_in claude "$LOCKED"; then mark_claude=" (установлен)"; fi
+  if profile_in skill "$LOCKED"; then mark_skill=" (установлен)"; fi
   {
     if [ -n "$LOCKED" ]; then
       printf '%s\n' "${BOLD}OpenTeam уже установлен. Выберите инструмент:${RESET} установленный набор будет восстановлен, другой — добавлен"
@@ -219,15 +217,17 @@ prompt_profile() {
     printf '  0) Выход\n'
     printf '  1) OpenCode%s\n' "$mark_opencode"
     printf '  2) Claude Code%s\n' "$mark_claude"
+    printf '  3) Agent Skill%s\n' "$mark_skill"
   } >/dev/tty
   while :; do
-    printf 'Ваш выбор [0-2]: ' >/dev/tty
+    printf 'Ваш выбор [0-3]: ' >/dev/tty
     IFS= read -r answer </dev/tty || die "ввод прерван"
     case "$(trim "$answer")" in
       1) profile_add opencode; return 0 ;;
       2) profile_add claude; return 0 ;;
+      3) profile_add skill; return 0 ;;
       0) info "Выход, ничего не изменено."; exit 0 ;;
-      *) printf 'Введите 1, 2 или 0.\n' >/dev/tty ;;
+      *) printf 'Введите 1, 2, 3 или 0.\n' >/dev/tty ;;
     esac
   done
 }
@@ -275,13 +275,14 @@ if [ -n "$TOOL_ENV" ]; then
   case "$(printf '%s' "$TOOL_ENV" | tr '[:upper:]' '[:lower:]')" in
     opencode) REQUESTED="opencode" ;;
     claude) REQUESTED="claude" ;;
-    *) die "неизвестное значение OPENTEAM_TOOL: $TOOL_ENV (допустимо: opencode, claude)" ;;
+    skill) REQUESTED="skill" ;;
+    *) die "неизвестное значение OPENTEAM_TOOL: $TOOL_ENV (допустимо: opencode, claude, skill)" ;;
   esac
 fi
 
 # Установленные наборы определяются по файлам из lock (старые lock содержат
 # только файлы .opencode/). К ним добавляется набор из OPENTEAM_TOOL или из
-# меню; при обновлении без lock — набор по каталогам .opencode и .claude.
+# меню; при обновлении без lock — по каталогам наборов.
 LOCKED=""
 if [ "${#OLD_FILES[@]}" -gt 0 ]; then
   for path in "${OLD_FILES[@]}"; do
@@ -295,18 +296,18 @@ if [ -n "$REQUESTED" ]; then
   profile_add "$REQUESTED"
 elif [ -z "$LOCKED" ]; then
   if [ "$MODE" = "update" ]; then
-    for p in opencode claude; do
+    for p in opencode claude skill; do
       [ -d "$TARGET_DIR/$(profile_dir "$p")" ] && FOUND_DIRS="${FOUND_DIRS:+$FOUND_DIRS }$p"
     done
     # Каталог .claude есть почти в любом проекте Claude Code, поэтому
     # однозначным считается только случай ровно одного каталога.
     case "${FOUND_DIRS:-}" in
-      opencode | claude) profile_add "$FOUND_DIRS" ;;
+      opencode | claude | skill) profile_add "$FOUND_DIRS" ;;
     esac
   fi
   [ -n "$SELECTED" ] || prompt_profile 1
 elif [ "$MODE" = "install" ]; then
-  # Повторная установка: можно добавить второй инструмент. Без терминала
+  # Повторная установка: можно добавить другой набор. Без терминала
   # просто восстанавливаются установленные наборы.
   prompt_profile 0
 fi
@@ -390,8 +391,13 @@ for path in "${MANIFEST_FILES[@]}"; do
   fi
 done
 for p in $SELECTED; do
-  profile_in "$p" "$PRESENT" \
-    || die "в манифесте $MANIFEST_NAME (коммит $DESIRED_HASH) нет файлов для набора $(profile_title "$p")"
+  if ! profile_in "$p" "$PRESENT"; then
+    hint=""
+    if [ "$DESIRED_HASH" != "$LATEST_HASH" ] && profile_in "$p" "$NEW_SETS"; then
+      hint="; чтобы добавить набор с обновлением версии, запустите update.sh с OPENTEAM_TOOL=$p"
+    fi
+    die "в манифесте $MANIFEST_NAME (коммит $DESIRED_HASH) нет файлов для набора $(profile_title "$p")$hint"
+  fi
 done
 
 OVERWRITE=0
@@ -484,6 +490,12 @@ info "${GREEN}Готово.${RESET} $summary."
 info "Версия записана в ${DIM}${LOCK_NAME}${RESET}: ${DESIRED_HASH:0:12}"
 TOOLS_LABEL=""
 for p in $SELECTED; do
+  [ "$p" != "skill" ] || continue
   TOOLS_LABEL="${TOOLS_LABEL:+$TOOLS_LABEL, }$(profile_title "$p")"
 done
-info "Откройте ${TOOLS_LABEL:-свой инструмент} в ${DIM}${TARGET_DIR}${RESET} и проверьте команду /team-work."
+if [ -n "$TOOLS_LABEL" ]; then
+  info "Откройте $TOOLS_LABEL в ${DIM}${TARGET_DIR}${RESET} и проверьте команду /team-work."
+fi
+if profile_in skill "$SELECTED"; then
+  info "Откройте ${DIM}${TARGET_DIR}${RESET} в агенте с поддержкой Agent Skills и активируйте скилл team-work."
+fi

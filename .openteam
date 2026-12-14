@@ -5,9 +5,8 @@
 # Каталоги указывать нельзя — только отдельные файлы.
 # Абсолютные пути и пути с .. запрещены.
 #
-# Файлы под .opencode/ образуют набор для OpenCode, под .claude/ — набор для
-# Claude Code. Установщик ставит только набор выбранного инструмента; файлы вне
-# этих каталогов (если появятся) общие и ставятся всегда.
+# Наборы: .opencode/ — OpenCode, .claude/ — Claude Code,
+# .agents/skills/team-work/ — Agent Skill. Файлы вне наборов общие.
 #
 # Сам этот файл в проект не копируется. Список фактически
 # установленных файлов и версия пишутся в .openteam.lock.
@@ -27,3 +26,11 @@
 .claude/agents/qa.md
 .claude/agents/ui-developer.md
 .claude/commands/team-work.md
+.agents/skills/team-work/SKILL.md
+.agents/skills/team-work/roles/architect.md
+.agents/skills/team-work/roles/business-analyst.md
+.agents/skills/team-work/roles/developer.md
+.agents/skills/team-work/roles/product-designer.md
+.agents/skills/team-work/roles/qa.md
+.agents/skills/team-work/roles/techlead.md
+.agents/skills/team-work/roles/ui-developer.md

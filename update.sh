@@ -8,10 +8,10 @@
 #
 # Скрипт скачивает install.sh актуальной версии и запускает его в режиме
 # --update: файлы перезаписываются, отсутствующие в новой версии удаляются,
-# .openteam.lock обновляется. Обновляется только установленный набор файлов
-# (OpenCode или Claude Code): он определяется по .openteam.lock, а если lock
-# нет — по каталогу .opencode или .claude; при неоднозначности скрипт
-# спрашивает инструмент в меню.
+# .openteam.lock обновляется. Установленные наборы (OpenCode, Claude Code
+# и Agent Skill) определяются по .openteam.lock. Без lock создаётся новая
+# установка: набор выбирается по наличию ровно одного из каталогов .opencode,
+# .claude и .agents/skills/team-work; иначе скрипт показывает меню.
 #
 # Переменные окружения:
 #   OPENTEAM_REPO            git-URL или локальный путь к репозиторию
@@ -19,7 +19,7 @@
 #   OPENTEAM_TARGET          каталог установки (по умолчанию текущий каталог)
 #   OPENTEAM_INSTALLER       локальный путь к install.sh вместо скачивания
 #   OPENTEAM_INSTALLER_URL   прямой URL install.sh вместо вычисленного
-#   OPENTEAM_TOOL            opencode или claude — выбрать набор без вопроса
+#   OPENTEAM_TOOL            opencode, claude или skill — выбрать или добавить набор без вопроса
 
 set -euo pipefail
 
